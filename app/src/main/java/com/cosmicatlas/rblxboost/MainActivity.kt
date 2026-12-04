@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.BatteryManager
 import android.view.WindowManager
+import android.os.StatFs
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -105,7 +106,11 @@ private fun RblxBoostApp(activity: ComponentActivity) {
                     StatCard("Refresh rate", stats.refresh, Icons.Default.Refresh, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatCard("Battery level", stats.batteryLevel, Icons.Default.Bolt, Modifier.weight(1f))
                     StatCard("Battery temp.", stats.batteryTemp, Icons.Default.Bolt, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatCard("Free storage", stats.freeStorage, Icons.Default.Memory, Modifier.weight(1f))
                     StatCard("Android", stats.android, Icons.Default.Gamepad, Modifier.weight(1f))
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(18.dp)) {
@@ -134,7 +139,7 @@ private fun StatCard(title: String, value: String, icon: androidx.compose.ui.gra
     }
 }
 
-private data class DeviceStats(val ram: String, val refresh: String, val batteryTemp: String, val android: String)
+private data class DeviceStats(val ram: String, val refresh: String, val batteryTemp: String, val batteryLevel: String, val freeStorage: String, val android: String)
 
 private fun readDeviceStats(context: Context): DeviceStats {
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -148,5 +153,14 @@ private fun readDeviceStats(context: Context): DeviceStats {
     val battery = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     val tempTenths = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
     val temp = if (tempTenths >= 0) String.format("%.1f °C", tempTenths / 10f) else "Unavailable"
-    return DeviceStats(ram, refresh, temp, "Android ${Build.VERSION.RELEASE}")
+    val batteryLevel = if (battery != null) {
+        val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        if (level >= 0 && scale > 0) "${level * 100 / scale}%" else "Unavailable"
+    } else "Unavailable"
+    val freeStorage = try {
+        val storage = StatFs(context.filesDir.absolutePath)
+        String.format("%.1f GB", storage.availableBytes / (1024.0 * 1024.0 * 1024.0))
+    } catch (_: Exception) { "Unavailable" }
+    return DeviceStats(ram, refresh, temp, batteryLevel, freeStorage, "Android ${Build.VERSION.RELEASE}")
 }
