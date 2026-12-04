@@ -42,7 +42,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun RblxBoostApp(activity: ComponentActivity) {
     var profile by remember { mutableStateOf("Balanced") }
-    val stats = remember { readDeviceStats(activity) }
+    var stats by remember { mutableStateOf(readDeviceStats(activity)) }
+    var launchStatus by remember { mutableStateOf("Roblox launch status has not been checked yet.") }
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, secondary = Cyan, background = Background, surface = SurfaceDark)) {
         Surface(modifier = Modifier.fillMaxSize(), color = Background) {
             Column(
@@ -54,7 +55,10 @@ private fun RblxBoostApp(activity: ComponentActivity) {
                         Text("RBLX BOOST", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Your lightweight Roblox companion", color = Color.LightGray, fontSize = 12.sp)
                     }
-                    Icon(Icons.Default.Bolt, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
+                    IconButton(onClick = { stats = readDeviceStats(activity) }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh device readings", tint = Accent, modifier = Modifier.size(28.dp))
+                    }
+                    Icon(Icons.Default.Bolt, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -64,7 +68,12 @@ private fun RblxBoostApp(activity: ComponentActivity) {
                         Button(
                             onClick = {
                                 val launch = activity.packageManager.getLaunchIntentForPackage("com.roblox.client")
-                                if (launch != null) activity.startActivity(launch)
+                                if (launch != null) {
+                                    launchStatus = "Opening the official Roblox app…"
+                                    activity.startActivity(launch)
+                                } else {
+                                    launchStatus = "Roblox is not installed or is unavailable for this user."
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Accent)
@@ -73,6 +82,7 @@ private fun RblxBoostApp(activity: ComponentActivity) {
                             Spacer(Modifier.width(8.dp))
                             Text("Launch Roblox")
                         }
+                        Text(launchStatus, color = Color.LightGray, fontSize = 11.sp)
                     }
                 }
                 Text("PERFORMANCE PROFILE", color = Color.LightGray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
