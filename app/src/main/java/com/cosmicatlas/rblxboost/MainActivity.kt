@@ -113,6 +113,28 @@ private fun RblxBoostApp(activity: ComponentActivity) {
                     StatCard("Free storage", stats.freeStorage, Icons.Default.Memory, Modifier.weight(1f))
                     StatCard("Android", stats.android, Icons.Default.Gamepad, Modifier.weight(1f))
                 }
+                val quickChecks = buildList {
+                    val ramGb = stats.ram.removeSuffix(" GB").toFloatOrNull()
+                    val tempC = stats.batteryTemp.removeSuffix(" °C").toFloatOrNull()
+                    val batteryPct = stats.batteryLevel.removeSuffix("%").toIntOrNull()
+                    val storageGb = stats.freeStorage.removeSuffix(" GB").toFloatOrNull()
+                    if (tempC != null && tempC >= 40f) add("Phone is warm. Let it cool before a long gaming session.")
+                    else if (tempC != null) add("Battery temperature looks okay right now.")
+                    if (ramGb != null && ramGb < 0.8f) add("Available RAM is low. Close apps you are not using.")
+                    else if (ramGb != null) add("There is some available memory for the game.")
+                    if (storageGb != null && storageGb < 1f) add("Free storage is low. Consider clearing files you no longer need.")
+                    if (batteryPct != null && batteryPct < 20) add("Battery is low. Consider charging before playing.")
+                    if (isEmpty()) add("No immediate device warnings from the readings available.")
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("QUICK DEVICE CHECK", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        quickChecks.forEach { check ->
+                            Text("•  $check", color = Color.LightGray, fontSize = 12.sp)
+                        }
+                        Text("Suggestions use the latest readings and do not predict FPS.", color = Color.Gray, fontSize = 10.sp)
+                    }
+                }
                 Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("A quick note", color = Color.White, fontWeight = FontWeight.Bold)
