@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.BatteryManager
 import android.view.WindowManager
 import android.os.StatFs
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +47,28 @@ private fun RblxBoostApp(activity: ComponentActivity) {
     var profile by remember { mutableStateOf("Balanced") }
     var stats by remember { mutableStateOf(readDeviceStats(activity)) }
     var launchStatus by remember { mutableStateOf("Roblox launch status has not been checked yet.") }
+    var sessionRunning by remember { mutableStateOf(false) }
+    var sessionStart by remember { mutableLongStateOf(0L) }
+    var sessionSeconds by remember { mutableLongStateOf(0L) }
+    val preferences = remember { activity.getSharedPreferences("rblx_boost_sessions", Context.MODE_PRIVATE) }
+    val sessionHistory = remember {
+        mutableStateListOf<String>().apply {
+            addAll(preferences.getString("history", "").orEmpty().split("\\n").filter { it.isNotBlank() }.takeLast(5))
+        }
+    }
+    var checklistBattery by remember { mutableStateOf(false) }
+    var checklistTemperature by remember { mutableStateOf(false) }
+    var checklistConnection by remember { mutableStateOf(false) }
+
+    LaunchedEffect(sessionRunning) {
+        while (sessionRunning) {
+            sessionSeconds = (SystemClock.elapsedRealtime() - sessionStart) / 1000L
+            if (sessionSeconds > 0 && sessionSeconds % 30L == 0L) {
+                stats = readDeviceStats(activity)
+            }
+            delay(1000L)
+        }
+    }
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, secondary = Cyan, background = Background, surface = SurfaceDark)) {
         Surface(modifier = Modifier.fillMaxSize(), color = Background) {
             Column(
@@ -133,6 +157,62 @@ private fun RblxBoostApp(activity: ComponentActivity) {
                             Text("•  $check", color = Color.LightGray, fontSize = 12.sp)
                         }
                         Text("Suggestions use the latest readings and do not predict FPS.", color = Color.Gray, fontSize = 10.sp)
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("GAMING SESSION", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            String.format("%02d:%02d:%02d", sessionSeconds / 3600, (sessionSeconds % 3600) / 60, sessionSeconds % 60),
+                            color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold
+                        )
+                        Text(if (sessionRunning) "Session timer is running" else "Track your play session manually", color = Color.LightGray, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    if (!sessionRunning) {
+                                        sessionStart = SystemClock.elapsedRealtime() - sessionSeconds * 1000L
+                                        sessionRunning = true
+                                    } else {
+                                        sessionSeconds = (SystemClock.elapsedRealtime() - sessionStart) / 1000L
+                                        sessionRunning = false
+                                        val duration = String.format("%02d:%02d:%02d", sessionSeconds / 3600, (sessionSeconds % 3600) / 60, sessionSeconds % 60)
+                                        val entry = "Session • $duration"
+                                        sessionHistory.add(entry)
+                                        while (sessionHistory.size > 5) sessionHistory.removeAt(0)
+                                        preferences.edit().putString("history", sessionHistory.joinToString("\\n")).apply()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                            ) { Text(if (sessionRunning) "Stop & save" else "Start timer") }
+                            OutlinedButton(
+                                onClick = { if (!sessionRunning) sessionSeconds = 0L },
+                                enabled = !sessionRunning,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Reset") }
+                        }
+                        if (sessionHistory.isNotEmpty()) {
+                            Text("RECENT SESSIONS", color = Color.LightGray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            sessionHistory.asReversed().take(3).forEach { Text(it, color = Color.LightGray, fontSize = 12.sp) }
+                        }
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("PRE-GAME CHECKLIST", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checklistBattery, onCheckedChange = { checklistBattery = it })
+                            Text("Battery is ready", color = Color.LightGray, fontSize = 12.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checklistTemperature, onCheckedChange = { checklistTemperature = it })
+                            Text("Phone temperature checked", color = Color.LightGray, fontSize = 12.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checklistConnection, onCheckedChange = { checklistConnection = it })
+                            Text("Internet connection is stable", color = Color.LightGray, fontSize = 12.sp)
+                        }
                     }
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(18.dp)) {
