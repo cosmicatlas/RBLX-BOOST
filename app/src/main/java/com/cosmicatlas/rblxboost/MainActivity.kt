@@ -1,6 +1,8 @@
 package com.cosmicatlas.rblxboost
 
 import android.app.ActivityManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -137,6 +139,7 @@ private fun RblxBoostApp(activity: ComponentActivity) {
                     StatCard("Free storage", stats.freeStorage, Icons.Default.Memory, Modifier.weight(1f))
                     StatCard("Android", stats.android, Icons.Default.Gamepad, Modifier.weight(1f))
                 }
+                StatCard("Network status", stats.network, Icons.Default.Gamepad, Modifier.fillMaxWidth())
                 val quickChecks = buildList {
                     val ramGb = stats.ram.removeSuffix(" GB").toFloatOrNull()
                     val tempC = stats.batteryTemp.removeSuffix(" °C").toFloatOrNull()
@@ -241,7 +244,7 @@ private fun StatCard(title: String, value: String, icon: androidx.compose.ui.gra
     }
 }
 
-private data class DeviceStats(val ram: String, val refresh: String, val batteryTemp: String, val batteryLevel: String, val freeStorage: String, val android: String)
+private data class DeviceStats(val ram: String, val refresh: String, val batteryTemp: String, val batteryLevel: String, val freeStorage: String, val android: String, val network: String)
 
 private fun readDeviceStats(context: Context): DeviceStats {
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -264,5 +267,18 @@ private fun readDeviceStats(context: Context): DeviceStats {
         val storage = StatFs(context.filesDir.absolutePath)
         String.format("%.1f GB", storage.availableBytes / (1024.0 * 1024.0 * 1024.0))
     } catch (_: Exception) { "Unavailable" }
-    return DeviceStats(ram, refresh, temp, batteryLevel, freeStorage, "Android ${Build.VERSION.RELEASE}")
+    val network = try {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val active = connectivity.activeNetwork
+        val capabilities = if (active != null) connectivity.getNetworkCapabilities(active) else null
+        when {
+            capabilities == null -> "Offline"
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> "Connected • No internet"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "Wi-Fi • Online" else "Wi-Fi • Checking"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "Mobile data • Online" else "Mobile data • Checking"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            else -> if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "Online" else "Connected"
+        }
+    } catch (_: Exception) { "Unavailable" }
+    return DeviceStats(ram, refresh, temp, batteryLevel, freeStorage, "Android ${Build.VERSION.RELEASE}", network)
 }
